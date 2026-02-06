@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Alerts — GasSafe</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:18px}
+    .alerts-list{max-width:960px;margin:12px auto;padding:0 12px}
+    .alert-item{background:var(--card);border-radius:8px;padding:12px 14px;margin-bottom:10px;box-shadow:0 6px 18px rgba(2,6,23,0.04);display:flex;justify-content:space-between;align-items:center}
+    .small{font-size:13px;color:var(--muted)}
+  </style>
+</head>
+<body>
+
+<div class="navbar">
+  <div class="logo">
+    <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="48" height="48" rx="10" fill="var(--primary)" />
+      <path d="M24 12c-3 4-6 6-6 12 0 6 9 12 9 12s9-6 9-12c0-6-3-8-6-12-2.5 3-4.5 4-6 4s-3.5-1-6-4z" fill="#fff" opacity="0.98" />
+    </svg>
+    <span>GasSafe</span>
+  </div>
+  <div class="nav-links">
+    <a href="index.html">Home</a>
+    <a href="dashboard.html">Dashboard</a>
+    <a href="analytics.html">Analytics</a>
+    <a href="alert.html" class="active">Alerts</a>
+  </div>
+</div>
+
+<main class="container">
+
+  <div class="section" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+    <div>
+      <h2>Alerts & Notifications</h2>
+      <p class="small">Allow notifications to receive browser alerts for critical gas readings.</p>
+    </div>
+    <div aria-hidden="true" style="display:flex;gap:10px;align-items:center">
+      <svg width="84" height="56" viewBox="0 0 84 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect width="84" height="56" rx="8" fill="var(--panel-bg)"/>
+        <g transform="translate(8,8)">
+          <circle cx="12" cy="12" r="10" fill="var(--primary)" />
+          <rect x="34" y="6" width="32" height="12" rx="6" fill="var(--warning)" />
+        </g>
+      </svg>
+      <button class="button-ghost">Clear All</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div style="display:flex;gap:8px;align-items:center">
+      <button id="btnRequest" class="button-primary">Request Permission</button>
+      <button id="btnTest" class="button-ghost">Send Test Notification</button>
+    </div>
+
+    <div style="display:flex;gap:8px;align-items:center">
+      <label class="small">Threshold (ppm)</label>
+      <input id="threshold" type="number" value="450" style="width:100px;padding:8px;border-radius:6px;border:1px solid #e6eef8">
+    </div>
+
+    <div style="display:flex;gap:8px;align-items:center">
+      <button id="startSim" class="button-primary">Start Simulation</button>
+      <button id="stopSim" class="button-ghost" disabled>Stop</button>
+    </div>
+  </div>
+
+  <div class="section light alerts-list">
+    <h3>Recent Alerts</h3>
+    <div id="alerts">
+      <div class="alert-item">
+        <div>
+          <strong>Zone 3 — High gas reading</strong>
+          <div class="small">2026-02-06 09:30</div>
+        </div>
+        <div><span class="status danger">DANGER</span></div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<div class="footer">GasSafe — Smart Gas Safety System</div>
+
+<script>
+  const btnRequest = document.getElementById('btnRequest');
+  const btnTest = document.getElementById('btnTest');
+  const alertsEl = document.getElementById('alerts');
+  const thresholdInput = document.getElementById('threshold');
+  const startSim = document.getElementById('startSim');
+  const stopSim = document.getElementById('stopSim');
+
+  let simId = null;
+
+  function addAlert(message, level='safe'){
+    const el = document.createElement('div');
+    el.className = 'alert-item';
+    const time = new Date().toLocaleString();
+    const color = level === 'danger' ? 'var(--primary)' : (level === 'warning' ? 'var(--warning)' : 'var(--success)');
+    const dot = `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${color};margin-right:8px;vertical-align:middle"></span>`;
+    el.innerHTML = `<div><strong>${dot}${message}</strong><div class="small">${time}</div></div><div><span class="status ${level}">${level.toUpperCase()}</span></div>`;
+    alertsEl.prepend(el);
+  }
+
+  function sendNotification(title, body, level='safe'){
+    addAlert(`${title}: ${body}`, level);
+    if ('Notification' in window && Notification.permission === 'granted'){
+      try{ new Notification(title, {body}).onclick = () => window.focus(); }catch(e){console.warn('Notification failed',e)}
+    } else { console.log('Notification:', title, body); }
+  }
+
+  btnRequest.addEventListener('click', async ()=>{
+    if (!('Notification' in window)){ alert('This browser does not support desktop notifications.'); return; }
+    const permission = await Notification.requestPermission(); addAlert(`Notification permission: ${permission}`,'safe');
+  });
+
+  btnTest.addEventListener('click', ()=> sendNotification('Test Alert','This is a test notification from GasSafe.', 'safe'));
+
+  function simulateReading(){
+    const reading = Math.floor(Math.random() * 450) + 150;
+    const thresh = Number(thresholdInput.value) || 450;
+    if (reading > thresh){
+      const level = reading > (thresh + 50) ? 'danger' : 'warning';
+      sendNotification('Gas Alert', `Reading ${reading} ppm exceeded threshold ${thresh} ppm`, level);
+    } else { addAlert(`Reading ${reading} ppm — within threshold`,'safe'); }
+  }
+
+  startSim.addEventListener('click', ()=>{ if (simId) return; simulateReading(); simId = setInterval(simulateReading,15000); startSim.disabled=true; stopSim.disabled=false; addAlert('Simulation started','safe'); });
+  stopSim.addEventListener('click', ()=>{ if (!simId) return; clearInterval(simId); simId=null; startSim.disabled=false; stopSim.disabled=true; addAlert('Simulation stopped','safe'); });
+
+  if ('Notification' in window){ addAlert(`Notification permission: ${Notification.permission}`,'safe'); } else { addAlert('Notifications not supported by this browser.','warning'); }
+</script>
+
+</body>
+</html>
